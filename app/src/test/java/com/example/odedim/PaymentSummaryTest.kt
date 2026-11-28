@@ -33,7 +33,12 @@ class PaymentSummaryTest {
         assertEquals(YearMonth.of(2025, 12), result.months.first().month)
         assertEquals(YearMonth.of(2026, 11), result.currentMonth.month)
         assertTrue(result.months.all { it.amount.signum() == 0 && it.paymentCount == 0 })
-        assertEquals(0, result.upcomingCount)
+        assertEquals(0, result.paymentCount)
+        assertEquals(BigDecimal.ZERO, result.totalAmount)
+        assertEquals(BigDecimal("0.00"), result.monthlyAverage)
+        assertEquals(LocalDate.of(2025, 12, 1), result.startDate)
+        assertEquals(today, result.endDate)
+        assertTrue(result.payments.isEmpty())
         assertNull(result.onTimePercent)
     }
 
@@ -49,12 +54,13 @@ class PaymentSummaryTest {
             assertEquals(BigDecimal(total), result.currentMonth.amount)
             assertEquals(1, result.currentMonth.paymentCount)
         }
-        assertEquals(0, summary(data, PaymentCurrency.TRY).upcomingCount)
-        assertEquals(BigDecimal("999.00"), summary(data, PaymentCurrency.EUR).upcomingAmount)
+        assertEquals(BigDecimal("10.10"), summary(data, PaymentCurrency.TRY).totalAmount)
+        assertEquals(BigDecimal("30.30"), summary(data, PaymentCurrency.EUR).totalAmount)
+        assertEquals(1, summary(data, PaymentCurrency.USD).historyCount)
     }
 
     @Test fun editingFutureAmountAndCurrencyCannotRewritePaidTotals() {
-        val original = payment(records = emptyList(), due = today, amount = "100.25").markPaid(today, 5)
+        val original = payment(records = emptyList(), due = today, amount = "100.25").markPaid(today.atTime(LocalTime.MAX), 5)
         val edited = original.edited("Yeni ad", "777.00", original.repeatRule,
             original.nextDueDate, LocalTime.NOON, PaymentCurrency.USD)
         assertEquals(BigDecimal("100.25"), summary(listOf(edited)).currentMonth.amount)
@@ -95,8 +101,8 @@ class PaymentSummaryTest {
             assertEquals(0, result.currentMonth.paymentCount)
             assertEquals(1, result.currentMonth.unknownAmountCount)
             assertEquals(1, result.unknownAmountCount)
-            assertEquals(1, result.historyCount)
-            assertEquals(0, result.onTimePercent)
+            assertEquals(0, result.historyCount)
+            assertNull(result.onTimePercent)
         }
     }
 
@@ -109,20 +115,23 @@ class PaymentSummaryTest {
         assertEquals(BigDecimal.ZERO, result.currentMonth.amount)
     }
 
-    @Test fun upcomingRangeIncludesTodayAndSixFollowingDaysButNotOverdueOrEighthDay() {
+    @Test fun unpaidDatesAndCurrentAmountsDoNotInventHistoricalTotals() {
         val data = listOf(-1L, 0L, 6L, 7L).map { offset ->
             payment(due = today.plusDays(offset), amount = "10.00").copy(id = offset + 2)
         } + payment(due = today.plusDays(3), amount = "999.00", currency = PaymentCurrency.USD).copy(id = 20)
         val result = summary(data)
-        assertEquals(2, result.upcomingCount)
-        assertEquals(BigDecimal("20.00"), result.upcomingAmount)
+        assertEquals(0, result.paymentCount)
+        assertEquals(BigDecimal.ZERO, result.totalAmount)
+        assertTrue(result.days.all { it.paymentCount == 0 })
+        assertNull(result.onTimePercent)
     }
 
-    @Test fun aPaidPreviousCycleStillHasAnUpcomingFutureObligation() {
+    @Test fun advancedNextDueDateDoesNotRemoveTheActualPreviousPayment() {
         val data = payment(listOf(record(paid = today.minusMonths(1))),
             due = today.plusDays(2)).copy(periodPaid = true)
-        assertTrue(data.isPaymentLocked(today))
-        assertEquals(1, summary(listOf(data)).upcomingCount)
+        assertTrue(data.isPaymentLocked(today.atTime(LocalTime.MAX)))
+        assertEquals(1, summary(listOf(data)).paymentCount)
+        assertEquals(BigDecimal("10.00"), summary(listOf(data)).totalAmount)
     }
 
     @Test fun decimalTotalsRemainExact() {
@@ -130,15 +139,20 @@ class PaymentSummaryTest {
         assertEquals(BigDecimal("0.30"), result.currentMonth.amount)
     }
 
-    @Test fun onTimeRateUsesRecordedDatesAcrossCurrenciesAndIncludesTheDueDay() {
-        val result = summary(listOf(payment(listOf(
+    @Test fun onTimeRateUsesOnlyTheSelectedCurrencyAndIncludesTheDueDay() {
+        val data = listOf(payment(listOf(
             record(due = today.plusDays(1), currency = PaymentCurrency.USD),
             PaymentRecord(today, today),
-            record(due = today.minusDays(1), currency = PaymentCurrency.EUR)
-        ))))
-        assertEquals(2, result.onTimeCount)
-        assertEquals(3, result.historyCount)
-        assertEquals(67, result.onTimePercent)
+            record(due = today.minusDays(1), currency = PaymentCurrency.EUR),
+            record(due = today),
+            record(due = today.minusDays(1))
+        )))
+        val result = summary(data)
+        assertEquals(1, result.onTimeCount)
+        assertEquals(2, result.historyCount)
+        assertEquals(50, result.onTimePercent)
+        assertEquals(100, summary(data, PaymentCurrency.USD).onTimePercent)
+        assertEquals(0, summary(data, PaymentCurrency.EUR).onTimePercent)
     }
 
     @Test fun summaryRespectsTheTwentyFourRecordRetentionLimit() {
@@ -149,7 +163,7 @@ class PaymentSummaryTest {
     }
 
 
-    @Test fun eachPeriodUsesCalendarBoundariesAndKeepsCurrentMonthAndUpcomingCardsStable() {
+    @Test fun eachPeriodUsesCalendarBoundariesForTotalsAverageAndRate() {
         PaymentSummaries.periods.forEach { count ->
             val first = YearMonth.from(today).minusMonths(count - 1L).atDay(1)
             val data = listOf(payment(records = listOf(
@@ -166,8 +180,10 @@ class PaymentSummaryTest {
             assertEquals(100, result.onTimePercent)
             assertEquals(BigDecimal("30.00"), result.months.fold(BigDecimal.ZERO) { total, month -> total + month.amount })
             assertEquals(if (count == 1) BigDecimal("30.00") else BigDecimal("20.00"), result.currentMonth.amount)
-            assertEquals(BigDecimal("100.00"), result.upcomingAmount)
-            assertEquals(1, result.upcomingCount)
+            assertEquals(BigDecimal("30.00"), result.totalAmount)
+            assertEquals(2, result.paymentCount)
+            assertEquals(BigDecimal("30.00").divide(BigDecimal(count), 2, java.math.RoundingMode.HALF_UP),
+                result.monthlyAverage)
         }
     }
 
@@ -175,6 +191,7 @@ class PaymentSummaryTest {
         val older = today.minusMonths(2)
         val data = listOf(payment(listOf(
             PaymentRecord(older, older.minusDays(1)),
+            record(older, "20.00", due = older.minusDays(1)),
             record(today, "10.00")
         )))
         val oneMonth = PaymentSummaries.calculate(data, today, PaymentCurrency.TRY, 1)
@@ -205,7 +222,8 @@ class PaymentSummaryTest {
         assertEquals(0, dollar.unknownAmountCount)
         assertEquals(BigDecimal.ZERO, dollar.currentMonth.amount)
         assertTrue(summary(listOf(completed)).months.all { it.amount.signum() == 0 })
-        assertEquals(summary(listOf(original)).onTimePercent, dollar.onTimePercent)
+        assertNull(summary(listOf(original)).onTimePercent)
+        assertEquals(100, dollar.onTimePercent)
     }
 
     @Test fun unsupportedPeriodsAreRejected() {
@@ -217,7 +235,7 @@ class PaymentSummaryTest {
     }
 
     @Test fun undoRemovesItsSnapshotFromTheSummary() {
-        val paid = payment(due = today).markPaid(today, 5)
+        val paid = payment(due = today).markPaid(today.atTime(LocalTime.MAX), 5)
         assertEquals(BigDecimal("100.00"), summary(listOf(paid)).currentMonth.amount)
         val undo = paid.undoLastPayment(5)
         assertEquals(BigDecimal.ZERO, summary(listOf(undo)).currentMonth.amount)

@@ -27,16 +27,21 @@ class ReminderTimesTest {
     }
 
     @Test
-    fun pastRemindersAreNotScheduledImmediatelyOnAppStart() {
-        val remaining = ReminderTimes.upcoming(payment, Instant.parse("2026-12-05T14:00:00Z"), zone)
-        assertEquals(listOf(ReminderKind.THIRTY_MINUTES, ReminderKind.DUE), remaining.map { it.kind })
-        assertTrue(ReminderTimes.upcoming(payment, Instant.parse("2026-12-06T00:00:00Z"), zone).isEmpty())
+    fun reschedulingRecoversOnlyTheLatestMissedReminder() {
+        val remaining = ReminderTimes.pending(payment, Instant.parse("2026-12-05T14:00:00Z"), zone)
+        assertEquals(listOf(ReminderKind.TWO_HOURS, ReminderKind.THIRTY_MINUTES, ReminderKind.DUE),
+            remaining.map { it.kind })
+        assertEquals(listOf(ReminderKind.DUE),
+            ReminderTimes.pending(payment, Instant.parse("2026-12-06T00:00:00Z"), zone).map { it.kind })
     }
 
     @Test
-    fun reminderExactlyAtNowIsNotScheduledAgain() {
-        val remaining = ReminderTimes.upcoming(payment, Instant.parse("2026-12-05T13:30:00Z"), zone)
-        assertEquals(listOf(ReminderKind.THIRTY_MINUTES, ReminderKind.DUE), remaining.map { it.kind })
+    fun reminderExactlyAtNowIsIncludedUntilDeliveryIsRecorded() {
+        val now = Instant.parse("2026-12-05T13:30:00Z")
+        assertEquals(listOf(ReminderKind.TWO_HOURS, ReminderKind.THIRTY_MINUTES, ReminderKind.DUE),
+            ReminderTimes.pending(payment, now, zone).map { it.kind })
+        assertEquals(listOf(ReminderKind.THIRTY_MINUTES, ReminderKind.DUE),
+            ReminderTimes.pending(payment, now, zone, setOf(ReminderKind.TWO_HOURS)).map { it.kind })
     }
 
     @Test
@@ -108,7 +113,7 @@ class ReminderTimesTest {
 
     @Test
     fun paidAndUndoKeepSelectedTimeAndRecalculateReminderDates() {
-        val paid = payment.markPaid(LocalDate.of(2026, 12, 4), 5)
+        val paid = payment.markPaid(LocalDate.of(2026, 12, 4).atTime(LocalTime.MAX), 5)
         assertEquals(payment.paymentTime, paid.paymentTime)
         assertNotEquals(
             ReminderTimes.forPayment(payment, zone).first().dueAt,

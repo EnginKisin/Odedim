@@ -76,12 +76,18 @@ class ReminderScheduler(private val context: Context) {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
         state.payments.forEach { payment ->
-            ReminderTimes.upcoming(payment, now, zone).forEach { plan ->
+            val dueAt = payment.paymentTime?.let {
+                payment.nextDueDate.atTime(it).atZone(zone).toInstant().toEpochMilli()
+            }
+            val delivered = state.reminderDeliveries
+                .filter { it.paymentId == payment.id && it.dueAt == dueAt }
+                .mapNotNull { runCatching { ReminderKind.valueOf(it.kind) }.getOrNull() }.toSet()
+            ReminderTimes.pending(payment, now, zone, delivered).forEach { plan ->
                 val intent = reminderIntent(payment.id, plan.kind).putExtra("due", plan.dueAt.toEpochMilli())
                 val pending = PendingIntent.getBroadcast(
                     context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                schedule(plan.triggerAt.toEpochMilli(), pending)
+                schedule(maxOf(plan.triggerAt.toEpochMilli(), now.toEpochMilli() + 1_000), pending)
             }
         }
     }
@@ -101,11 +107,15 @@ class ReminderScheduler(private val context: Context) {
         }
     }
 
-    fun showNotification(payment: Payment, kind: ReminderKind): String? {
+    fun showNotification(payment: Payment, kind: ReminderKind, delayed: Boolean = false): String? {
         createChannel()
         if (!notificationsAllowed()) return null
         val time = payment.paymentTime ?: return null
-        val message = context.getString(
+        val message = if (delayed) {
+            context.getString(R.string.reminder_delayed, payment.name,
+                formatPaymentDate(payment.nextDueDate), formatPaymentTime(time),
+                TurkishMoney.formatCurrency(payment.amount, payment.currency))
+        } else context.getString(
             when (kind) {
                 ReminderKind.DAY_BEFORE -> R.string.reminder_tomorrow
                 ReminderKind.TWO_HOURS -> R.string.reminder_two_hours
@@ -204,12 +214,16 @@ class ReminderRestoreReceiver : BroadcastReceiver() {
                 AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED
             )) return
         val pending = goAsync()
+        val wakeLock = context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, context.packageName + ":restore-reminders")
+        wakeLock.acquire(10_000L)
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 PaymentStore.get(context).reschedule()
             } catch (e: Exception) {
                 Log.e("Odedim", "Could not restore reminders", e)
             } finally {
+                if (wakeLock.isHeld) wakeLock.release()
                 pending.finish()
             }
         }

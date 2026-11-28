@@ -102,7 +102,16 @@ interface PaymentDao {
     suspend fun payment(id: Long): StoredPayment?
 
     @Query("DELETE FROM payments WHERE id = :id")
-    suspend fun deletePayment(id: Long)
+    suspend fun deletePaymentRow(id: Long)
+
+    @Query("DELETE FROM reminder_deliveries WHERE paymentId = :id")
+    suspend fun deleteReminderDeliveries(id: Long)
+
+    @Transaction
+    suspend fun deletePayment(id: Long) {
+        deletePaymentRow(id)
+        deleteReminderDeliveries(id)
+    }
 
     @Query("SELECT * FROM settings WHERE id = 1")
     suspend fun settings(): StoredSettings?
@@ -122,6 +131,15 @@ interface PaymentDao {
     @Query("SELECT EXISTS(SELECT 1 FROM notification_history WHERE paymentId = :paymentId AND kind = :kind AND dueAt = :dueAt)")
     suspend fun notificationExists(paymentId: Long, kind: String, dueAt: Long): Boolean
 
+    @Query("SELECT * FROM reminder_deliveries")
+    suspend fun allReminderDeliveries(): List<ReminderDelivery>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM reminder_deliveries WHERE paymentId = :paymentId AND kind = :kind AND dueAt = :dueAt)")
+    suspend fun reminderDelivered(paymentId: Long, kind: String, dueAt: Long): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveReminderDelivery(delivery: ReminderDelivery)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertNotification(record: NotificationRecord): Long
 
@@ -130,6 +148,7 @@ interface PaymentDao {
 
     @Transaction
     suspend fun recordNotification(record: NotificationRecord) {
+        saveReminderDelivery(ReminderDelivery(record.paymentId, record.kind, record.dueAt))
         insertNotification(record)
         trimNotifications(NotificationRecord.HISTORY_LIMIT)
     }
@@ -141,8 +160,9 @@ interface PaymentDao {
     suspend fun clearNotifications()
 }
 
-@Database(entities = [StoredPayment::class, StoredSettings::class, NotificationRecord::class],
-    version = 4, exportSchema = true)
+@Database(entities = [
+    StoredPayment::class, StoredSettings::class, NotificationRecord::class, ReminderDelivery::class
+], version = 5, exportSchema = true)
 abstract class PaymentDatabase : RoomDatabase() {
     abstract fun dao(): PaymentDao
 
@@ -190,9 +210,21 @@ abstract class PaymentDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS reminder_deliveries (
+                    paymentId INTEGER NOT NULL, kind TEXT NOT NULL, dueAt INTEGER NOT NULL,
+                    PRIMARY KEY(paymentId, kind)
+                )""")
+                db.execSQL("""INSERT OR REPLACE INTO reminder_deliveries (paymentId, kind, dueAt)
+                    SELECT paymentId, kind, dueAt FROM notification_history
+                    WHERE paymentId IN (SELECT id FROM payments) ORDER BY id""")
+            }
+        }
+
         fun create(context: Context): PaymentDatabase =
             Room.databaseBuilder(context.applicationContext, PaymentDatabase::class.java, "odedim.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

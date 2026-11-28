@@ -1,6 +1,7 @@
 package com.example.odedim
 
 import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -132,7 +133,7 @@ class PaymentScheduleTest {
     @Test
     fun markPaidRecordsActualDateAndSettledPeriodAndKeepsPaymentActive() {
         val original = Payment(1, "Kira", "100", date("2026-11-20"), monthly20)
-        val paid = original.markPaid(date("2026-11-10"), 5)
+        val paid = original.markPaid(date("2026-11-10").atTime(LocalTime.MAX), 5)
         assertEquals(date("2026-12-20"), paid.nextDueDate)
         assertEquals(
             listOf(PaymentRecord(date("2026-11-10"), date("2026-11-20"), "100", PaymentCurrency.TRY)),
@@ -145,8 +146,8 @@ class PaymentScheduleTest {
     @Test
     fun undoRestoresOnlyLatestPeriodWithoutUnlockingOlderHistory() {
         val original = Payment(1, "Kira", "100", date("2026-11-20"), monthly20)
-        val once = original.markPaid(date("2026-11-10"), 5)
-        val twice = once.markPaid(date("2026-12-20"), 5)
+        val once = original.markPaid(date("2026-11-10").atTime(LocalTime.MAX), 5)
+        val twice = once.markPaid(date("2026-12-20").atTime(LocalTime.MAX), 5)
         assertEquals(date("2027-01-20"), twice.nextDueDate)
         assertEquals(2, twice.history.size)
         val undone = twice.undoLastPayment(5)
@@ -165,7 +166,7 @@ class PaymentScheduleTest {
     @Test
     fun salaryChangeKeepsAlreadyAdvancedPeriodAndHistory() {
         val original = Payment(1, "Kira", "100", date("2026-11-05"), salary)
-        val paid = original.markPaid(date("2026-11-01"), 5)
+        val paid = original.markPaid(date("2026-11-01").atTime(LocalTime.MAX), 5)
         val changed = paid.updateSalaryDay(31)
         assertEquals(date("2026-12-31"), changed.nextDueDate)
         assertEquals(paid.history, changed.history)
@@ -186,7 +187,7 @@ class PaymentScheduleTest {
     @Test
     fun undoForThirtyDaysRestoresExactPreviousDate() {
         val original = Payment(1, "Fatura", "100", date("2026-11-20"))
-        assertEquals(original, original.markPaid(date("2026-11-09"), 5).undoLastPayment(5))
+        assertEquals(original, original.markPaid(date("2026-11-09").atTime(LocalTime.MAX), 5).undoLastPayment(5))
     }
 
     @Test(expected = IllegalArgumentException::class)

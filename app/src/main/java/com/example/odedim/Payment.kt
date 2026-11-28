@@ -1,6 +1,7 @@
 package com.example.odedim
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 
@@ -40,10 +41,16 @@ data class Payment(
     val undoAvailable: Boolean = history.isNotEmpty(),
     val currency: PaymentCurrency = PaymentCurrency.TRY
 ) {
-    fun isPaymentLocked(today: LocalDate): Boolean = periodPaid && today < nextDueDate
+    val dueDateTime: LocalDateTime
+        get() = nextDueDate.atTime(paymentTime ?: LocalTime.MAX)
 
-    fun markPaid(paidOn: LocalDate, salaryDay: Int): Payment {
-        if (isPaymentLocked(paidOn)) return this
+    fun isPaymentLocked(now: LocalDateTime): Boolean = periodPaid && now < dueDateTime
+
+    fun isOverdue(now: LocalDateTime): Boolean = now >= dueDateTime
+
+    fun markPaid(paidAt: LocalDateTime, salaryDay: Int): Payment {
+        if (isPaymentLocked(paidAt)) return this
+        val paidOn = paidAt.toLocalDate()
         return copy(
             nextDueDate = PaymentSchedule.nextDueDate(repeatRule, nextDueDate, paidOn, salaryDay),
             history = (history + PaymentRecord(paidOn, nextDueDate, amount, currency)).takeLast(HISTORY_LIMIT),

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,8 @@ data class PaymentAppState(
     val payments: List<Payment>,
     val salaryDay: Int,
     val notificationsEnabled: Boolean,
-    val notificationHistory: List<NotificationRecord> = emptyList()
+    val notificationHistory: List<NotificationRecord> = emptyList(),
+    val reminderDeliveries: List<ReminderDelivery> = emptyList()
 )
 
 class PaymentStore private constructor(context: Context) {
@@ -35,7 +37,10 @@ class PaymentStore private constructor(context: Context) {
 
     private suspend fun snapshot(): PaymentAppState {
         val settings = dao.settings() ?: StoredSettings()
-        return PaymentAppState(dao.allPayments().map { it.toPayment() }, settings.salaryDay, settings.notificationsEnabled)
+        return PaymentAppState(
+            dao.allPayments().map { it.toPayment() }, settings.salaryDay, settings.notificationsEnabled,
+            reminderDeliveries = dao.allReminderDeliveries()
+        )
     }
 
     suspend fun importLegacy(payments: List<Payment>, salaryDay: Int) = mutate {
@@ -63,7 +68,7 @@ class PaymentStore private constructor(context: Context) {
     }
 
     suspend fun markPaid(id: Long) = change(id) { payment, settings ->
-        payment.markPaid(LocalDate.now(), settings.salaryDay)
+        payment.markPaid(LocalDateTime.now(), settings.salaryDay)
     }
 
     suspend fun undo(id: Long) = change(id) { payment, settings ->
@@ -143,14 +148,16 @@ class PaymentStore private constructor(context: Context) {
             val settings = dao.settings() ?: StoredSettings()
             if (!settings.notificationsEnabled) return@withLock
             val payment = dao.payment(id)?.toPayment() ?: return@withLock
-            val plan = ReminderTimes.forPayment(payment, ZoneId.systemDefault()).firstOrNull { it.kind == kind }
-                ?: return@withLock
             val now = Instant.now()
-            if (plan.dueAt.toEpochMilli() != expectedDue || !plan.isDeliverableAt(now)) {
-                return@withLock
-            }
-            if (dao.notificationExists(id, kind.name, expectedDue)) return@withLock
-            val message = scheduler.showNotification(payment, kind) ?: return@withLock
+            val delivered = dao.allReminderDeliveries()
+                .filter { it.paymentId == id && it.dueAt == expectedDue }
+                .mapNotNull { runCatching { ReminderKind.valueOf(it.kind) }.getOrNull() }.toSet()
+            val plan = ReminderTimes.pending(payment, now, ZoneId.systemDefault(), delivered)
+                .firstOrNull { it.kind == kind && it.triggerAt <= now } ?: return@withLock
+            if (plan.dueAt.toEpochMilli() != expectedDue) return@withLock
+            val message = scheduler.showNotification(
+                payment, kind, delayed = now >= plan.triggerAt.plusSeconds(60)
+            ) ?: return@withLock
             dao.recordNotification(NotificationRecord(
                 paymentId = id, kind = kind.name, dueAt = expectedDue,
                 title = payment.name, message = message, sentAt = Instant.now().toEpochMilli()

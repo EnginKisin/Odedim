@@ -40,7 +40,7 @@ class PaymentCurrencyTest {
     @Test fun paidUndoAndSalaryUpdatesKeepCurrency() {
         PaymentCurrency.entries.forEach { currency ->
             val original = payment(currency)
-            val paid = original.markPaid(LocalDate.of(2026, 11, 20), 5)
+            val paid = original.markPaid(LocalDate.of(2026, 11, 20).atTime(LocalTime.MAX), 5)
             assertEquals(currency, paid.currency)
             assertEquals(original, paid.undoLastPayment(5))
             assertEquals(currency, paid.updateSalaryDay(15).currency)

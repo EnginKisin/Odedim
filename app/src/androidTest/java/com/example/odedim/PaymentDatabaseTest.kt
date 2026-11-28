@@ -72,7 +72,7 @@ class PaymentDatabaseTest {
 
     @Test fun editingAndDeletingPersistWithoutLeavingPaymentHistory() = runBlocking {
         val original = Payment(10, "Eski fatura", "100", LocalDate.of(2026, 11, 20),
-            paymentTime = LocalTime.NOON).markPaid(LocalDate.of(2026, 11, 20), 5)
+            paymentTime = LocalTime.NOON).markPaid(LocalDate.of(2026, 11, 20).atTime(LocalTime.MAX), 5)
         db.dao().savePayment(StoredPayment.from(original))
         val edited = original.edited("Yeni fatura", "250.50", original.repeatRule,
             original.nextDueDate, LocalTime.of(18, 0))
@@ -86,8 +86,8 @@ class PaymentDatabaseTest {
     @Test fun undoRestrictionSurvivesDatabaseRoundTrip() = runBlocking {
         val original = Payment(10, "Fatura", "100", LocalDate.of(2026, 1, 5),
             RepeatRule(RepeatType.MONTHLY_DAY, 5), paymentTime = LocalTime.NOON)
-        val first = original.markPaid(original.nextDueDate, 5)
-        val second = first.markPaid(first.nextDueDate, 5)
+        val first = original.markPaid(original.nextDueDate.atTime(LocalTime.MAX), 5)
+        val second = first.markPaid(first.nextDueDate.atTime(LocalTime.MAX), 5)
         val undone = second.undoLastPayment(5)
         db.dao().savePayment(StoredPayment.from(undone))
         val restored = requireNotNull(db.dao().payment(10)).toPayment()
@@ -129,7 +129,7 @@ class PaymentDatabaseTest {
             old.version = 1
         }
         val upgraded = Room.databaseBuilder(context, PaymentDatabase::class.java, name)
-            .addMigrations(PaymentDatabase.MIGRATION_1_2, PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4).build()
+            .addMigrations(PaymentDatabase.MIGRATION_1_2, PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5).build()
         try {
             val stored = requireNotNull(upgraded.dao().payment(42))
             assertEquals(PaymentCurrency.TRY, stored.toPayment().currency)
@@ -173,7 +173,7 @@ class PaymentDatabaseTest {
             old.version = 2
         }
         val upgraded = Room.databaseBuilder(context, PaymentDatabase::class.java, name)
-            .addMigrations(PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4).build()
+            .addMigrations(PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5).build()
         try {
             val stored = requireNotNull(upgraded.dao().payment(5))
             assertEquals("TRY", stored.currencyCode)
@@ -194,7 +194,7 @@ class PaymentDatabaseTest {
     @Test fun paymentSnapshotsSurviveStorageAndLaterEdits() = runBlocking {
         val paid = Payment(15, "Abonelik", "9.99", LocalDate.of(2026, 11, 14),
             paymentTime = LocalTime.NOON, currency = PaymentCurrency.USD)
-            .markPaid(LocalDate.of(2026, 11, 14), 5)
+            .markPaid(LocalDate.of(2026, 11, 14).atTime(LocalTime.MAX), 5)
         val edited = paid.edited("Yeni abonelik", "100.00", paid.repeatRule,
             paid.nextDueDate, LocalTime.of(18, 0), PaymentCurrency.EUR)
         db.dao().savePayment(StoredPayment.from(edited))
@@ -247,7 +247,7 @@ class PaymentDatabaseTest {
         assertTrue(restored.history.isEmpty())
         assertFalse(restored.periodPaid)
         assertFalse(restored.undoAvailable)
-        val paid = restored.markPaid(due, 5)
+        val paid = restored.markPaid(due.atTime(LocalTime.MAX), 5)
         db.dao().savePayment(StoredPayment.from(paid))
         val reloaded = requireNotNull(db.dao().payment(19)).toPayment()
         assertEquals(due.plusDays(30), reloaded.nextDueDate)

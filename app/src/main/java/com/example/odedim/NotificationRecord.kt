@@ -5,6 +5,14 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+// Kept separately from the visible inbox so clearing it never repeats a reminder.
+@Entity(tableName = "reminder_deliveries", primaryKeys = ["paymentId", "kind"])
+data class ReminderDelivery(
+    val paymentId: Long,
+    val kind: String,
+    val dueAt: Long
+)
+
 @Entity(
     tableName = "notification_history",
     indices = [Index(value = ["paymentId", "kind", "dueAt"], unique = true)]

@@ -2,6 +2,7 @@ package com.example.odedim
 
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -12,11 +13,11 @@ class PaymentListFilterTest {
         Payment(id, name, amount, today.plusDays(day), currency = currency)
 
     private fun ids(filter: PaymentListFilter, data: List<Payment>, query: String = "") =
-        filter.apply(data, query, today).map { it.id }
+        filter.apply(data, query, today.atStartOfDay()).map { it.id }
 
     @Test fun defaultPreservesAllPaymentsAndTheirOrder() {
         val data = listOf(payment(5), payment(1), payment(3))
-        assertEquals(data, PaymentListFilter().apply(data, "", today))
+        assertEquals(data, PaymentListFilter().apply(data, "", today.atStartOfDay()))
         assertEquals(0, PaymentListFilter().activeCount)
     }
 
@@ -95,9 +96,9 @@ class PaymentListFilterTest {
     @Test fun dueFiltersFollowTheNextCycleAfterPayingAndUndoing() {
         val original = payment(1)
         val filter = PaymentListFilter(due = DueFilter.TODAY)
-        val paid = original.markPaid(today, 5)
-        assertTrue(filter.apply(listOf(paid), "", today).isEmpty())
-        assertEquals(listOf(original), filter.apply(listOf(paid.undoLastPayment(5)), "", today))
+        val paid = original.markPaid(today.atTime(LocalTime.MAX), 5)
+        assertTrue(filter.apply(listOf(paid), "", today.atStartOfDay()).isEmpty())
+        assertEquals(listOf(original), filter.apply(listOf(paid.undoLastPayment(5)), "", today.atStartOfDay()))
     }
 
     @Test fun invalidRangesAndMixedCurrencyAmountSortAreRejected() {

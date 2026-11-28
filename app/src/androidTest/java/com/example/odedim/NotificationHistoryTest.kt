@@ -125,7 +125,7 @@ class NotificationHistoryTest {
         val name = "odedim-inbox-migration-" + java.util.UUID.randomUUID() + ".db"
         val payment = Payment(21, "Abonelik", "9.99", LocalDate.of(2026, 11, 5),
             paymentTime = LocalTime.of(18, 30), currency = PaymentCurrency.EUR)
-            .markPaid(LocalDate.of(2026, 11, 5), 17)
+            .markPaid(LocalDate.of(2026, 11, 5).atTime(LocalTime.MAX), 17)
         val stored = StoredPayment.from(payment)
         val settings = StoredSettings(salaryDay = 17, notificationsEnabled = false, legacyImported = true)
         context.openOrCreateDatabase(name, 0, null).use { old ->
@@ -139,7 +139,7 @@ class NotificationHistoryTest {
             old.version = 3
         }
         val upgraded = Room.databaseBuilder(context, PaymentDatabase::class.java, name)
-            .addMigrations(PaymentDatabase.MIGRATION_3_4).build()
+            .addMigrations(PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5).build()
         try {
             assertEquals(payment, upgraded.dao().payment(21)?.toPayment())
             assertEquals(settings, upgraded.dao().settings())

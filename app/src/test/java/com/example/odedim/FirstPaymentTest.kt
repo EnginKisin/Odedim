@@ -20,17 +20,17 @@ class FirstPaymentTest {
         assertTrue(payment.history.isEmpty())
         assertFalse(payment.periodPaid)
         assertFalse(payment.undoAvailable)
-        assertFalse(payment.isPaymentLocked(today))
+        assertFalse(payment.isPaymentLocked(today.atTime(LocalTime.MAX)))
         assertEquals(payment, payment.undoLastPayment(5))
     }
 
     @Test fun firstActualPaymentStartsThirtyDaysFromItsActualDateAndUndoRestoresFirstDue() {
         val original = create()
         val paidOn = due.minusDays(2)
-        val paid = original.markPaid(paidOn, 5)
+        val paid = original.markPaid(paidOn.atTime(LocalTime.MAX), 5)
         assertEquals(paidOn.plusDays(30), paid.nextDueDate)
         assertEquals(PaymentRecord(paidOn, due, "250.50", PaymentCurrency.TRY), paid.history.single())
-        assertTrue(paid.isPaymentLocked(paidOn))
+        assertTrue(paid.isPaymentLocked(paidOn.atTime(LocalTime.MAX)))
         assertEquals(original, paid.undoLastPayment(5))
     }
 
@@ -51,7 +51,7 @@ class FirstPaymentTest {
             assertEquals(4, plans.size)
             assertEquals(due.atTime(18, 30).atZone(ZoneId.of("Europe/Istanbul")).toInstant(),
                 plans.single { it.kind == ReminderKind.DUE }.dueAt)
-            assertEquals(4, ReminderTimes.upcoming(payment, today.atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant(),
+            assertEquals(4, ReminderTimes.pending(payment, today.atStartOfDay(ZoneId.of("Europe/Istanbul")).toInstant(),
                 ZoneId.of("Europe/Istanbul")).size)
         }
     }

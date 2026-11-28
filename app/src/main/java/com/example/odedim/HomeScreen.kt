@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +65,7 @@ import com.example.odedim.ui.theme.OdedimTheme
 import java.time.Duration
 import java.time.ZonedDateTime
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
@@ -88,7 +90,8 @@ fun OdedimApp(resumeToken: Int = 0) {
     val state by paymentStore.state.collectAsState(initial = null)
     var initialized by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var today by remember { mutableStateOf(LocalDate.now()) }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    val today = now.toLocalDate()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val errorMessage = stringResource(R.string.operation_failed)
@@ -125,10 +128,10 @@ fun OdedimApp(resumeToken: Int = 0) {
     }
     LaunchedEffect(resumeToken) {
         while (true) {
-            val now = ZonedDateTime.now()
-            today = now.toLocalDate()
-            val midnight = today.plusDays(1).atStartOfDay(now.zone)
-            delay(Duration.between(now, midnight).toMillis().coerceAtLeast(1_000))
+            val current = ZonedDateTime.now()
+            now = current.toLocalDateTime()
+            val nextMinute = current.plusMinutes(1).withSecond(0).withNano(0)
+            delay(Duration.between(current, nextMinute).toMillis().coerceAtLeast(1))
         }
     }
     LaunchedEffect(resumeToken, initialized) {
@@ -159,7 +162,7 @@ fun OdedimApp(resumeToken: Int = 0) {
     HomeScreen(
         payments = appState?.payments.orEmpty(),
         salaryDay = appState?.salaryDay ?: 5,
-        today = today,
+        now = now,
         loading = !initialized || appState == null,
         busy = busy,
         snackbar = snackbar,
@@ -272,7 +275,7 @@ fun OdedimApp(resumeToken: Int = 0) {
 private fun HomeScreen(
     payments: List<Payment>,
     salaryDay: Int = 5,
-    today: LocalDate = LocalDate.now(),
+    now: LocalDateTime = LocalDateTime.now(),
     loading: Boolean = false,
     busy: Boolean = false,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
@@ -291,7 +294,7 @@ private fun HomeScreen(
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var requestSearchFocus by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val visiblePayments = remember(payments, filters, query, today) { filters.apply(payments, query, today) }
+    val visiblePayments = remember(payments, filters, query, now) { filters.apply(payments, query, now) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -435,7 +438,7 @@ private fun HomeScreen(
                     }
                 }
                 items(visiblePayments, key = { it.id }) { payment ->
-                    PaymentCard(payment, salaryDay, today, busy,
+                    PaymentCard(payment, salaryDay, now, busy,
                         onPaid = { onPaid(payment.id) },
                         onHistory = { onHistory(payment.id) }, onEdit = { onEdit(payment) },
                         onDelete = { onDelete(payment) })
@@ -457,11 +460,12 @@ private fun HomeScreen(
 
 @Composable
 private fun PaymentCard(
-    payment: Payment, salaryDay: Int, today: LocalDate, busy: Boolean,
+    payment: Payment, salaryDay: Int, now: LocalDateTime, busy: Boolean,
     onPaid: () -> Unit, onHistory: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val locked = payment.isPaymentLocked(today)
+    val locked = payment.isPaymentLocked(now)
+    val overdue = payment.isOverdue(now)
     val formattedAmount = TurkishMoney.formatCurrency(payment.amount, payment.currency)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -506,10 +510,19 @@ private fun PaymentCard(
                             formatPaymentDate(payment.nextDueDate), formatPaymentTime(it))
                     } ?: formatPaymentDate(payment.nextDueDate),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (payment.nextDueDate < LocalDate.now()) MaterialTheme.colorScheme.error
+                        color = if (overdue) MaterialTheme.colorScheme.error
                             else MaterialTheme.colorScheme.onSurface)
                 }
-                Button(onClick = onPaid, enabled = !busy && payment.paymentTime != null && !locked) {
+                Button(
+                    onClick = onPaid,
+                    enabled = !busy && payment.paymentTime != null && !locked,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (overdue) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.primary,
+                        contentColor = if (overdue) MaterialTheme.colorScheme.onError
+                            else MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
                     Text(stringResource(if (locked) R.string.payment_paid else R.string.mark_as_paid))
                 }
             }

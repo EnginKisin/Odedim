@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val releaseVersionName = "1.0.1"
+val releaseVersionName = "1.0.3"
 val releaseKeystore = rootProject.layout.projectDirectory.file(".signing/odedim-release.p12")
 val releasePassword = providers.fileContents(
     rootProject.layout.projectDirectory.file(".signing/keystore-password.txt")
@@ -20,7 +20,7 @@ android {
         applicationId = "com.example.odedim"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
+        versionCode = 4
         versionName = releaseVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

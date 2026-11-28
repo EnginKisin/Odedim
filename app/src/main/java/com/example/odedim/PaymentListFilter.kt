@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.text.Collator
 import java.text.Normalizer
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Locale
 
 enum class DueFilter { ALL, OVERDUE, TODAY, NEXT_7_DAYS, NEXT_30_DAYS, CUSTOM }
@@ -34,7 +35,8 @@ data class PaymentListFilter(
         (if (due != DueFilter.ALL) 1 else 0) +
         (if (sort != PaymentSort.ADDED) 1 else 0)
 
-    fun apply(payments: List<Payment>, query: String, today: LocalDate): List<Payment> {
+    fun apply(payments: List<Payment>, query: String, now: LocalDateTime): List<Payment> {
+        val today = now.toLocalDate()
         val search = searchable(query.trim())
         val matches = payments.filter { payment ->
             val amount = payment.amount.toBigDecimal()
@@ -44,7 +46,7 @@ data class PaymentListFilter(
                 (maximum == null || amount <= maximum) &&
                 when (due) {
                     DueFilter.ALL -> true
-                    DueFilter.OVERDUE -> payment.nextDueDate < today
+                    DueFilter.OVERDUE -> payment.isOverdue(now)
                     DueFilter.TODAY -> payment.nextDueDate == today
                     DueFilter.NEXT_7_DAYS -> payment.nextDueDate in today..today.plusDays(6)
                     DueFilter.NEXT_30_DAYS -> payment.nextDueDate in today..today.plusDays(29)
@@ -54,8 +56,8 @@ data class PaymentListFilter(
         }
         return when (sort) {
             PaymentSort.ADDED -> matches
-            PaymentSort.DUE_ASCENDING -> matches.sortedBy { it.nextDueDate }
-            PaymentSort.DUE_DESCENDING -> matches.sortedByDescending { it.nextDueDate }
+            PaymentSort.DUE_ASCENDING -> matches.sortedBy { it.dueDateTime }
+            PaymentSort.DUE_DESCENDING -> matches.sortedByDescending { it.dueDateTime }
             PaymentSort.AMOUNT_ASCENDING -> matches.sortedBy { it.amount.toBigDecimal() }
             PaymentSort.AMOUNT_DESCENDING -> matches.sortedByDescending { it.amount.toBigDecimal() }
             PaymentSort.NAME -> {

@@ -15,8 +15,8 @@ class HistoryAmountTest {
         val completed = payment.completeHistoryAmount(0, old, "12.34", PaymentCurrency.EUR)
         assertEquals(payment.copy(history = listOf(old.copy(amount = "12.34", currency = PaymentCurrency.EUR), last)), completed)
         assertEquals(payment.history.size, completed.history.size)
-        assertEquals(payment.isPaymentLocked(LocalDate.of(2026, 10, 4)),
-            completed.isPaymentLocked(LocalDate.of(2026, 10, 4)))
+        assertEquals(payment.isPaymentLocked(LocalDate.of(2026, 10, 4).atTime(LocalTime.MAX)),
+            completed.isPaymentLocked(LocalDate.of(2026, 10, 4).atTime(LocalTime.MAX)))
     }
 
     @Test fun completingOldAmountDoesNotGiveUndoRightsToEarlierRecords() {

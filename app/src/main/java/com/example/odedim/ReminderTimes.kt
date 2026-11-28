@@ -27,8 +27,20 @@ object ReminderTimes {
         )
     }
 
-    fun upcoming(payment: Payment, now: Instant, zone: ZoneId): List<ReminderTime> =
-        forPayment(payment, zone).filter { it.triggerAt > now }
+    fun pending(
+        payment: Payment,
+        now: Instant,
+        zone: ZoneId,
+        delivered: Set<ReminderKind> = emptySet()
+    ): List<ReminderTime> {
+        val plans = forPayment(payment, zone)
+        val lastDelivered = delivered.maxOfOrNull { it.ordinal } ?: -1
+        // Recover only the latest relevant missed reminder, never a burst of stale ones.
+        val latestMissed = plans.lastOrNull { it.isDeliverableAt(now) }
+            ?.takeIf { it.kind.ordinal > lastDelivered }
+        val future = plans.filter { it.triggerAt > now && it.kind.ordinal > lastDelivered }
+        return listOfNotNull(latestMissed) + future
+    }
 }
 
 fun createPayment(
@@ -58,7 +70,7 @@ fun createPayment(
         currency = currency
     )
     return if (rule.type == RepeatType.AFTER_30_DAYS && lastPaidOn != null) {
-        payment.markPaid(requireNotNull(lastPaidOn), salaryDay)
+        payment.markPaid(requireNotNull(lastPaidOn).atTime(payment.paymentTime), salaryDay)
     } else {
         payment
     }

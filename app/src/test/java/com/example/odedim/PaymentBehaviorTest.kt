@@ -13,40 +13,40 @@ class PaymentBehaviorTest {
         paymentTime = LocalTime.of(12, 0))
 
     @Test fun payingLocksNextCycleAndRejectsDuplicateOrEarlySecondPayment() {
-        val paid = payment.markPaid(LocalDate.of(2026, 11, 10), 5)
-        assertTrue(paid.isPaymentLocked(LocalDate.of(2026, 11, 10)))
-        assertTrue(paid.isPaymentLocked(LocalDate.of(2026, 12, 19)))
-        assertEquals(paid, paid.markPaid(LocalDate.of(2026, 11, 10), 5))
-        assertEquals(paid, paid.markPaid(LocalDate.of(2026, 12, 19), 5))
+        val paid = payment.markPaid(LocalDate.of(2026, 11, 10).atTime(LocalTime.MAX), 5)
+        assertTrue(paid.isPaymentLocked(LocalDate.of(2026, 11, 10).atTime(LocalTime.MAX)))
+        assertTrue(paid.isPaymentLocked(LocalDate.of(2026, 12, 19).atTime(LocalTime.MAX)))
+        assertEquals(paid, paid.markPaid(LocalDate.of(2026, 11, 10).atTime(LocalTime.MAX), 5))
+        assertEquals(paid, paid.markPaid(LocalDate.of(2026, 12, 19).atTime(LocalTime.MAX), 5))
         assertEquals(1, paid.history.size)
     }
 
     @Test fun nextDueDayOpensCycleAndPermitsNextPayment() {
-        val paid = payment.markPaid(LocalDate.of(2026, 11, 10), 5)
-        assertFalse(paid.isPaymentLocked(LocalDate.of(2026, 12, 20)))
-        val next = paid.markPaid(LocalDate.of(2026, 12, 20), 5)
+        val paid = payment.markPaid(LocalDate.of(2026, 11, 10).atTime(LocalTime.MAX), 5)
+        assertFalse(paid.isPaymentLocked(LocalDate.of(2026, 12, 20).atTime(LocalTime.MAX)))
+        val next = paid.markPaid(LocalDate.of(2026, 12, 20).atTime(LocalTime.MAX), 5)
         assertEquals(LocalDate.of(2027, 1, 20), next.nextDueDate)
         assertEquals(2, next.history.size)
-        assertTrue(next.isPaymentLocked(LocalDate.of(2026, 12, 20)))
+        assertTrue(next.isPaymentLocked(LocalDate.of(2026, 12, 20).atTime(LocalTime.MAX)))
     }
 
     @Test fun undoOpensPaymentButDoesNotAllowUndoOfEarlierRecords() {
-        val first = payment.markPaid(LocalDate.of(2026, 11, 20), 5)
-        val second = first.markPaid(LocalDate.of(2026, 12, 20), 5)
+        val first = payment.markPaid(LocalDate.of(2026, 11, 20).atTime(LocalTime.MAX), 5)
+        val second = first.markPaid(LocalDate.of(2026, 12, 20).atTime(LocalTime.MAX), 5)
         val undo = second.undoLastPayment(5)
         assertEquals(first.nextDueDate, undo.nextDueDate)
         assertEquals(first.history, undo.history)
-        assertFalse(undo.isPaymentLocked(LocalDate.of(2026, 12, 20)))
+        assertFalse(undo.isPaymentLocked(LocalDate.of(2026, 12, 20).atTime(LocalTime.MAX)))
         assertFalse(undo.undoAvailable)
         assertEquals(undo, undo.undoLastPayment(5))
-        val paidAgain = undo.markPaid(LocalDate.of(2026, 12, 20), 5)
+        val paidAgain = undo.markPaid(LocalDate.of(2026, 12, 20).atTime(LocalTime.MAX), 5)
         assertTrue(paidAgain.undoAvailable)
         assertEquals(2, paidAgain.history.size)
     }
 
     @Test fun lastTwentyFourRecordsAreKeptAndOlderRecordsCannotReturnOnUndo() {
         var current = payment.copy(nextDueDate = LocalDate.of(2020, 1, 20))
-        repeat(36) { current = current.markPaid(current.nextDueDate, 5) }
+        repeat(36) { current = current.markPaid(current.nextDueDate.atTime(LocalTime.MAX), 5) }
         assertEquals(24, current.history.size)
         assertEquals(LocalDate.of(2021, 1, 20), current.history.first().paidOn)
         assertEquals(LocalDate.of(2022, 12, 20), current.history.last().paidOn)
@@ -57,7 +57,7 @@ class PaymentBehaviorTest {
     }
 
     @Test fun editingNameAmountAndTimeKeepsHistoryAndCycleState() {
-        val paid = payment.markPaid(LocalDate.of(2026, 11, 10), 5)
+        val paid = payment.markPaid(LocalDate.of(2026, 11, 10).atTime(LocalTime.MAX), 5)
         val edited = paid.edited("Yeni fatura", "250.50", paid.repeatRule,
             paid.nextDueDate, LocalTime.of(18, 30))
         assertEquals("Yeni fatura", edited.name)
