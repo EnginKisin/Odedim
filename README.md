@@ -24,7 +24,7 @@ Turkcell, Elektrik, Netflix ve İnternet.
 ## Neler yapabilirsiniz?
 
 - Ödeme ekleme, düzenleme ve silme; TL, USD ve EUR desteği.
-- 30 günde bir, her ay belirlenen günde veya maaş gününde tekrar eden ödemeler.
+- Ayarlanabilir gün aralığıyla (varsayılan 30 gün), her ay belirlenen günde veya maaş gününde tekrar eden ödemeler. Gün aralığı sonradan düzenlenebilir.
 - İlk vadeyi seçme veya daha önce yapılmış bir ödemeyi kaydetme.
 - **Ödedim** ile sonraki vadeyi hesaplama; geçmişten yalnızca son ödemeyi geri alma.
 - İsimle arama; para birimi, tutar ve tarih aralığına göre filtreleme ve sıralama.

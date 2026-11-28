@@ -139,7 +139,7 @@ class NotificationHistoryTest {
             old.version = 3
         }
         val upgraded = Room.databaseBuilder(context, PaymentDatabase::class.java, name)
-            .addMigrations(PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5).build()
+            .addMigrations(PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5, PaymentDatabase.MIGRATION_5_6).build()
         try {
             assertEquals(payment, upgraded.dao().payment(21)?.toPayment())
             assertEquals(settings, upgraded.dao().settings())

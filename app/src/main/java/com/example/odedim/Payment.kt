@@ -6,6 +6,7 @@ import java.time.LocalTime
 import java.time.YearMonth
 
 enum class RepeatType {
+    // Stable stored identifier; the actual number of days comes from RepeatRule.intervalDays.
     AFTER_30_DAYS,
     MONTHLY_DAY,
     SALARY_DAY
@@ -13,10 +14,12 @@ enum class RepeatType {
 
 data class RepeatRule(
     val type: RepeatType = RepeatType.AFTER_30_DAYS,
-    val monthlyDay: Int = 5
+    val monthlyDay: Int = 5,
+    val intervalDays: Int = 30
 ) {
     init {
         require(monthlyDay in 1..31)
+        require(intervalDays in 1..365)
     }
 }
 
@@ -125,7 +128,7 @@ object PaymentSchedule {
         salaryDay: Int
     ): LocalDate {
         require(salaryDay in 1..31)
-        if (rule.type == RepeatType.AFTER_30_DAYS) return paidOn.plusDays(30)
+        if (rule.type == RepeatType.AFTER_30_DAYS) return paidOn.plusDays(rule.intervalDays.toLong())
 
         val day = if (rule.type == RepeatType.SALARY_DAY) salaryDay else rule.monthlyDay
         // Always settle the displayed period, even when paid before its due month.

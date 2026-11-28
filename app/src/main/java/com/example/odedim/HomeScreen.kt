@@ -537,7 +537,7 @@ private fun PaymentCard(
 
 @Composable
 internal fun repeatRuleLabel(rule: RepeatRule, salaryDay: Int): String = when (rule.type) {
-    RepeatType.AFTER_30_DAYS -> stringResource(R.string.repeat_after_30_days)
+    RepeatType.AFTER_30_DAYS -> stringResource(R.string.repeat_after_30_days, rule.intervalDays)
     RepeatType.MONTHLY_DAY -> stringResource(R.string.repeat_monthly_summary, rule.monthlyDay)
     RepeatType.SALARY_DAY -> stringResource(R.string.repeat_salary_summary, salaryDay)
 }

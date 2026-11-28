@@ -32,13 +32,14 @@ data class StoredPayment(
     val historyJson: String,
     @ColumnInfo(defaultValue = "0") val periodPaid: Boolean = false,
     @ColumnInfo(defaultValue = "0") val undoAvailable: Boolean = false,
-    @ColumnInfo(defaultValue = "'TRY'") val currencyCode: String = "TRY"
+    @ColumnInfo(defaultValue = "'TRY'") val currencyCode: String = "TRY",
+    @ColumnInfo(defaultValue = "30") val intervalDays: Int = 30
 ) {
     fun toPayment(): Payment {
         val records = JSONArray(historyJson)
         return Payment(
             id, name, amount, LocalDate.ofEpochDay(dueEpochDay),
-            RepeatRule(RepeatType.valueOf(repeatType), monthlyDay),
+            RepeatRule(RepeatType.valueOf(repeatType), monthlyDay, intervalDays),
             List(minOf(records.length(), Payment.HISTORY_LIMIT)) { offset ->
                 val index = maxOf(0, records.length() - Payment.HISTORY_LIMIT) + offset
                 val record = records.getJSONObject(index)
@@ -73,7 +74,7 @@ data class StoredPayment(
                 payment.id, payment.name, payment.amount, payment.nextDueDate.toEpochDay(),
                 payment.repeatRule.type.name, payment.repeatRule.monthlyDay,
                 payment.paymentTime?.let { it.hour * 60 + it.minute }, records.toString(),
-                payment.periodPaid, payment.undoAvailable, payment.currency.name
+                payment.periodPaid, payment.undoAvailable, payment.currency.name, payment.repeatRule.intervalDays
             )
         }
     }
@@ -162,7 +163,7 @@ interface PaymentDao {
 
 @Database(entities = [
     StoredPayment::class, StoredSettings::class, NotificationRecord::class, ReminderDelivery::class
-], version = 5, exportSchema = true)
+], version = 6, exportSchema = true)
 abstract class PaymentDatabase : RoomDatabase() {
     abstract fun dao(): PaymentDao
 
@@ -222,9 +223,15 @@ abstract class PaymentDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE payments ADD COLUMN intervalDays INTEGER NOT NULL DEFAULT 30")
+            }
+        }
+
         fun create(context: Context): PaymentDatabase =
             Room.databaseBuilder(context.applicationContext, PaymentDatabase::class.java, "odedim.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

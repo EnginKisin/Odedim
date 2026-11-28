@@ -16,11 +16,11 @@
     <string name="day_hint">1 ile 31 arasında bir gün girin.</string>
     <string name="salary_day_hint">Maaşa bağlı ödemelerin takip edilen ayı korunur, vade günü güncellenir. Kısa aylarda ayın son günü kullanılır.</string>
     <string name="repeat_rule">Tekrar kuralı</string>
-    <string name="repeat_after_30_days">Ödeme tarihinden 30 gün sonra</string>
+    <string name="repeat_after_30_days">Ödeme tarihinden %1$d gün sonra</string>
     <string name="repeat_monthly">Sabit ödeme</string>
     <string name="repeat_monthly_summary">Her ayın %1$d. günü</string>
     <string name="repeat_salary_summary">Maaş günü (ayın %1$d. günü)</string>
-    <string name="repeat_date_hint">30 günlük kural seçtiğiniz son ödeme tarihinden başlar. Sabit günlerde ilk vade bugün veya sonraki uygun gündür; kısa aylarda ayın son günü kullanılır.</string>
+    <string name="repeat_date_hint">Gün aralığı kuralı seçtiğiniz son ödeme tarihinden başlar. Sabit günlerde ilk vade bugün veya sonraki uygun gündür; kısa aylarda ayın son günü kullanılır.</string>
     <string name="first_due_date">İlk vade: %1$s</string>
     <string name="next_due_date">Sonraki vade: %1$s</string>
     <string name="last_payment_date">Son ödeme: %1$s</string>
@@ -35,7 +35,7 @@
     <string name="choose_required_time">Ödeme saati seç (zorunlu)</string>
     <string name="payment_time_value">Ödeme saati: %1$s</string>
     <string name="last_paid_date_choice">Son ödeme tarihi: %1$s</string>
-    <string name="last_paid_date_hint">Ödemeyi yaptığınız günü seçin. Geçmişe kaydedilir; sonraki vade bu tarihten 30 gün sonrasıdır.</string>
+    <string name="last_paid_date_hint">Ödemeyi yaptığınız günü seçin. Geçmişe kaydedilir; sonraki vade bu tarihe seçtiğiniz gün sayısı eklenerek hesaplanır.</string>
     <string name="notifications_enabled">Ödeme hatırlatmaları</string>
     <string name="reminder_summary">1 gün, 2 saat ve 30 dakika önce; ayrıca ödeme zamanı geldiğinde hatırlat.</string>
     <string name="reminder_channel">Ödeme hatırlatmaları</string>
@@ -60,10 +60,13 @@
     <string name="payment_name_example">Örn. Elektrik faturası</string>
     <string name="amount_label">Tutar</string>
     <string name="repeat_label">Ne sıklıkla?</string>
-    <string name="repeat_short_30">30 gün</string>
+    <string name="repeat_short_30">Gün aralığı</string>
+    <string name="repeat_interval_label">Ödedikten kaç gün sonra?</string>
+    <string name="repeat_interval_unit">gün</string>
+    <string name="repeat_interval_hint">1 ile 365 gün arasında bir değer girin. Varsayılan: 30 gün.</string>
     <string name="repeat_short_monthly">Sabit ödeme</string>
     <string name="repeat_short_salary">Maaş günü</string>
-    <string name="repeat_help_30">Son ödediğiniz tarihten 30 gün sonra tekrarlanır.</string>
+    <string name="repeat_help_30">Ödemeyi yaptığınız tarihe seçtiğiniz gün sayısı eklenir.</string>
     <string name="repeat_help_monthly">Her ay aynı gün. Kısa aylarda ayın son günü kullanılır.</string>
     <string name="repeat_help_salary">Maaş gününde tekrarlanır. Günü değiştirmeniz maaşa bağlı tüm ödemelere uygulanır.</string>
     <string name="payment_when">Ödeme günü ve saati</string>
@@ -107,7 +110,7 @@
     <string name="no_payment_history">Henüz ödeme geçmişi yok.</string>
     <string name="reminder_due_now">%1$s ödeme zamanı geldi. Saat %2$s · %3$s</string>
     <string name="reminder_delayed">%1$s ödeme hatırlatması. Ödeme zamanı: %2$s · %3$s · %4$s</string>
-    <string name="repeat_help_30_edit">Sonraki vadeyi düzenleyin. Ödedim işleminden sonra 30 gün eklenir.</string>
+    <string name="repeat_help_30_edit">Gün aralığını ve sonraki vadeyi düzenleyebilirsiniz. Yeni aralık, Ödedim işleminden sonra uygulanır.</string>
     <string name="amount_placeholder">0,00</string>
     <string name="select_payment_currency">Para birimi: %1$s. Değiştirmek için dokunun.</string>
     <string name="summary_title">Özet</string>
@@ -182,7 +185,7 @@
     <string name="first_payment_label">İlk vade</string>
     <string name="previous_payment_choice">Ödeme yaptım</string>
     <string name="previous_payment_date_label">Ödediğim tarih</string>
-    <string name="repeat_help_30_first_due">İlk ödemenin vadesini seçin. Ödedim işleminden sonra, ödeme yaptığınız tarihe 30 gün eklenir.</string>
+    <string name="repeat_help_30_first_due">İlk ödemenin vadesini seçin. Ödedim işleminden sonra, ödeme yaptığınız tarihe seçtiğiniz gün sayısı eklenir.</string>
     <string name="filter_all_dates">Tüm tarihler</string>
     <string name="filter_amount_hint">Boş bıraktığınız tutar alanı için sınır uygulanmaz.</string>
     <string name="filter_select_date">Tarih seçin</string>

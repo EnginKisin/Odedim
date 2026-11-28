@@ -15,6 +15,7 @@ internal val PaymentListSaver = listSaver<List<Payment>, Any>(
                 putString("currency", payment.currency.name)
                 putString("repeatType", payment.repeatRule.type.name)
                 putInt("monthlyDay", payment.repeatRule.monthlyDay)
+                putInt("intervalDays", payment.repeatRule.intervalDays)
                 putLong("nextDueDate", payment.nextDueDate.toEpochDay())
                 putLongArray("paidOn", payment.history.map { it.paidOn.toEpochDay() }.toLongArray())
                 putLongArray("dueDates", payment.history.map { it.dueDate.toEpochDay() }.toLongArray())
@@ -38,7 +39,8 @@ internal val PaymentListSaver = listSaver<List<Payment>, Any>(
                     LocalDate.ofEpochDay(state.getLong("nextDueDate")),
                     RepeatRule(
                         RepeatType.valueOf(requireNotNull(state.getString("repeatType"))),
-                        state.getInt("monthlyDay")
+                        state.getInt("monthlyDay"),
+                        state.getInt("intervalDays", 30)
                     ),
                     paidDates.zip(dueDates).map { (paid, due) ->
                         PaymentRecord(LocalDate.ofEpochDay(paid), LocalDate.ofEpochDay(due))

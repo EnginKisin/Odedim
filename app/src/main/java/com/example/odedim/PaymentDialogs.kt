@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -80,6 +81,7 @@ internal fun AddPaymentDialog(
     }
     var repeatType by rememberSaveable { mutableStateOf(payment?.repeatRule?.type ?: RepeatType.AFTER_30_DAYS) }
     var monthlyDay by rememberSaveable { mutableIntStateOf(payment?.repeatRule?.monthlyDay ?: LocalDate.now().dayOfMonth) }
+    var intervalInput by rememberSaveable { mutableStateOf((payment?.repeatRule?.intervalDays ?: 30).toString()) }
     var paidEpochDay by rememberSaveable { mutableLongStateOf((payment?.nextDueDate ?: LocalDate.now()).toEpochDay()) }
     var firstDueEpochDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var recordPreviousPayment by rememberSaveable { mutableStateOf(false) }
@@ -91,13 +93,15 @@ internal fun AddPaymentDialog(
     val time = minuteOfDay?.let { LocalTime.of(it / 60, it % 60) }
     val normalizedAmount = TurkishMoney.storedAmount(amount, currency)
     val validAmount = normalizedAmount != null
-    val rule = RepeatRule(repeatType, monthlyDay)
+    val intervalDays = intervalInput.toIntOrNull()?.takeIf { it in 1..365 }
+    val validInterval = repeatType != RepeatType.AFTER_30_DAYS || intervalDays != null
+    val rule = RepeatRule(repeatType, monthlyDay, intervalDays ?: 30)
     val validDate = payment != null || repeatType != RepeatType.AFTER_30_DAYS ||
         enteringFirstDue || chosenDate <= LocalDate.now()
     val due = when {
         payment != null -> PaymentSchedule.dateForRuleInPeriod(rule, chosenDate, salaryDay)
         enteringFirstDue -> chosenDate
-        repeatType == RepeatType.AFTER_30_DAYS -> chosenDate.plusDays(30)
+        repeatType == RepeatType.AFTER_30_DAYS -> chosenDate.plusDays(rule.intervalDays.toLong())
         else -> PaymentSchedule.firstDueDate(rule, LocalDate.now(), salaryDay)
     }
 
@@ -112,7 +116,7 @@ internal fun AddPaymentDialog(
         onClose = onDismiss,
         bottomBar = {
             FormSaveButton(
-                enabled = !busy && name.isNotBlank() && validAmount && validDate && time != null
+                enabled = !busy && name.isNotBlank() && validAmount && validDate && validInterval && time != null
             ) {
                 onSave(name.trim(), requireNotNull(normalizedAmount), rule,
                     if (payment != null) due else chosenDate.takeIf {
@@ -203,6 +207,25 @@ internal fun AddPaymentDialog(
                             }))
                         }
                     }
+                }
+                if (repeatType == RepeatType.AFTER_30_DAYS) {
+                    OutlinedTextField(
+                        value = intervalInput,
+                        onValueChange = { input ->
+                            if (input.length <= 4 && input.all { it in '0'..'9' }) intervalInput = input
+                        },
+                        enabled = !busy,
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.repeat_interval_label)) },
+                        suffix = { Text(stringResource(R.string.repeat_interval_unit)) },
+                        isError = !validInterval,
+                        supportingText = { Text(stringResource(R.string.repeat_interval_hint)) },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number, imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { releaseKeyboard() }),
+                        modifier = Modifier.fillMaxWidth().testTag("repeat_interval_days")
+                    )
                 }
                 Text(
                     stringResource(when (repeatType) {
@@ -299,7 +322,7 @@ internal fun AddPaymentDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (validDate) {
+            if (validDate && validInterval) {
                 Card(colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
                 )) {

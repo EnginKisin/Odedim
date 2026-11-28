@@ -129,7 +129,7 @@ class PaymentDatabaseTest {
             old.version = 1
         }
         val upgraded = Room.databaseBuilder(context, PaymentDatabase::class.java, name)
-            .addMigrations(PaymentDatabase.MIGRATION_1_2, PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5).build()
+            .addMigrations(PaymentDatabase.MIGRATION_1_2, PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5, PaymentDatabase.MIGRATION_5_6).build()
         try {
             val stored = requireNotNull(upgraded.dao().payment(42))
             assertEquals(PaymentCurrency.TRY, stored.toPayment().currency)
@@ -173,7 +173,7 @@ class PaymentDatabaseTest {
             old.version = 2
         }
         val upgraded = Room.databaseBuilder(context, PaymentDatabase::class.java, name)
-            .addMigrations(PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5).build()
+            .addMigrations(PaymentDatabase.MIGRATION_2_3, PaymentDatabase.MIGRATION_3_4, PaymentDatabase.MIGRATION_4_5, PaymentDatabase.MIGRATION_5_6).build()
         try {
             val stored = requireNotNull(upgraded.dao().payment(5))
             assertEquals("TRY", stored.currencyCode)
