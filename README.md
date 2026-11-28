@@ -19,7 +19,7 @@ Turkcell, Elektrik, Netflix ve İnternet.
 
 | Özet | Bildirimler | Ayarlar |
 | --- | --- | --- |
-| <img src="docs/screenshots/summary.png" width="240" alt="Son 12 ayın ödeme özeti ve aylık grafik"> | <img src="docs/screenshots/notifications.png" width="240" alt="Farklı ödemeler için gönderilen hatırlatmalar"> | <img src="docs/screenshots/settings.png" width="240" alt="Ödeme hatırlatmaları, bildirim sesi ve maaş günü ayarları"> |
+| <img src="docs/screenshots/summary.png" width="240" alt="Döneme göre ödeme özeti ve günlük/aylık grafik seçimi"> | <img src="docs/screenshots/notifications.png" width="240" alt="Farklı ödemeler için gönderilen hatırlatmalar"> | <img src="docs/screenshots/settings.png" width="240" alt="Ödeme hatırlatmaları, bildirim sesi ve maaş günü ayarları"> |
 
 ## Neler yapabilirsiniz?
 
