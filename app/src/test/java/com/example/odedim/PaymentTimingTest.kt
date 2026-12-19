@@ -3,6 +3,7 @@ package com.example.odedim
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -12,15 +13,48 @@ class PaymentTimingTest {
         paymentTime = due.toLocalTime())
     private val locked = unpaid.copy(periodPaid = true)
 
-    @Test fun nextCycleStaysLockedUntilTheExactDueMinute() {
-        assertTrue(locked.isPaymentLocked(due.toLocalDate().atStartOfDay()))
-        assertTrue(locked.isPaymentLocked(due.minusMinutes(1)))
-        assertTrue(locked.isPaymentLocked(due.minusNanos(1)))
-        assertFalse(locked.isPaymentLocked(due))
-        assertFalse(locked.isPaymentLocked(due.plusMinutes(1)))
+    @Test fun nextCycleOpensExactlyOneDayBeforeDueForEveryRepeatType() {
+        val opensAt = due.minusDays(1)
+        listOf(
+            RepeatRule(), RepeatRule(intervalDays = 2), RepeatRule(intervalDays = 365),
+            RepeatRule(RepeatType.MONTHLY_DAY, 5), RepeatRule(RepeatType.SALARY_DAY)
+        ).forEach { rule ->
+            val payment = locked.copy(repeatRule = rule)
+            assertTrue(payment.isPaymentLocked(opensAt.toLocalDate().atStartOfDay()))
+            assertTrue(payment.isPaymentLocked(opensAt.minusMinutes(1)))
+            assertTrue(payment.isPaymentLocked(opensAt.minusNanos(1)))
+            assertFalse(payment.isPaymentLocked(opensAt))
+            assertFalse(payment.isPaymentLocked(opensAt.plusMinutes(1)))
+            assertFalse(payment.isPaymentLocked(due))
+            assertFalse(payment.isPaymentLocked(due.plusMinutes(1)))
+        }
     }
 
-    @Test fun dueColorChangesAtTheSameMinuteAsTheButtonUnlocks() {
+    @Test fun buttonOpensAtTheDayBeforeReminderTime() {
+        val zone = ZoneId.of("Europe/Istanbul")
+        val reminder = ReminderTimes.forPayment(locked, zone)
+            .single { it.kind == ReminderKind.DAY_BEFORE }
+        val opensAt = LocalDateTime.ofInstant(reminder.triggerAt, zone)
+        assertTrue(locked.isPaymentLocked(opensAt.minusNanos(1)))
+        assertFalse(locked.isPaymentLocked(opensAt))
+        assertFalse(locked.isOverdue(opensAt))
+    }
+
+    @Test fun earlyOpeningCrossesMonthYearAndLeapDayBoundaries() {
+        listOf(
+            LocalDateTime.of(2027, 1, 1, 9, 15),
+            LocalDateTime.of(2028, 3, 1, 9, 15)
+        ).forEach { deadline ->
+            val payment = locked.copy(nextDueDate = deadline.toLocalDate(),
+                paymentTime = deadline.toLocalTime())
+            val opensAt = deadline.minusDays(1)
+            assertTrue(payment.isPaymentLocked(opensAt.minusMinutes(1)))
+            assertFalse(payment.isPaymentLocked(opensAt))
+            assertFalse(payment.isOverdue(opensAt))
+        }
+    }
+
+    @Test fun dueColorStillChangesAtTheExactDueMinute() {
         assertFalse(unpaid.isOverdue(due.minusDays(1)))
         assertFalse(unpaid.isOverdue(due.minusNanos(1)))
         assertTrue(unpaid.isOverdue(due))
@@ -29,13 +63,28 @@ class PaymentTimingTest {
     }
 
     @Test fun actualPaymentCannotBypassTheTimeLockAndNextCycleKeepsSelectedTime() {
-        assertEquals(locked, locked.markPaid(due.minusMinutes(1), 5))
+        val opensAt = due.minusDays(1)
+        assertEquals(locked, locked.markPaid(opensAt.minusMinutes(1), 5))
         val paid = locked.markPaid(due, 5)
         assertEquals(due.toLocalDate().plusDays(30), paid.nextDueDate)
         assertEquals(LocalTime.of(18, 30), paid.paymentTime)
         assertEquals(due.toLocalDate(), paid.history.single().paidOn)
         assertTrue(paid.isPaymentLocked(due.plusMinutes(1)))
         assertEquals(paid, paid.markPaid(due.plusMinutes(1), 5))
+    }
+
+    @Test fun earlyPaymentStartsIntervalFromActualDateRelocksAndCanBeUndone() {
+        val paidAt = due.minusDays(1)
+        val paid = locked.markPaid(paidAt, 5)
+        assertEquals(paidAt.toLocalDate().plusDays(30), paid.nextDueDate)
+        assertEquals(PaymentRecord(paidAt.toLocalDate(), due.toLocalDate(), "100", PaymentCurrency.TRY),
+            paid.history.single())
+        assertTrue(paid.isPaymentLocked(paidAt))
+        assertEquals(paid, paid.markPaid(paidAt.plusMinutes(1), 5))
+        val undone = paid.undoLastPayment(5)
+        assertEquals(locked.nextDueDate, undone.nextDueDate)
+        assertEquals(locked.history, undone.history)
+        assertFalse(undone.isPaymentLocked(paidAt))
     }
 
     @Test fun unpaidFirstCycleCanStillBeSettledEarly() {
@@ -61,8 +110,14 @@ class PaymentTimingTest {
                 val paid = january.markPaid(LocalDateTime.of(2027, 1, 31, 18, 30), 31)
                 val february = LocalDateTime.of(2027, 2, 28, 18, 30)
                 assertEquals(february, paid.dueDateTime)
-                assertTrue(paid.isPaymentLocked(february.minusMinutes(1)))
-                assertFalse(paid.isPaymentLocked(february))
+                val opensAt = february.minusDays(1)
+                assertTrue(paid.isPaymentLocked(opensAt.minusMinutes(1)))
+                assertFalse(paid.isPaymentLocked(opensAt))
+                val next = paid.markPaid(opensAt, 31)
+                assertEquals(LocalDateTime.of(2027, 3, 31, 18, 30), next.dueDateTime)
+                assertEquals(LocalDate.of(2027, 2, 28), next.history.last().dueDate)
+                assertEquals(LocalDate.of(2027, 2, 27), next.history.last().paidOn)
+                assertTrue(next.isPaymentLocked(opensAt))
             }
     }
 
@@ -90,10 +145,14 @@ class PaymentTimingTest {
     @Test fun midnightDeadlineUsesTheNewDayAndLegacyMissingTimeUsesEndOfDay() {
         val midnight = locked.copy(paymentTime = LocalTime.MIDNIGHT)
         val start = due.toLocalDate().atStartOfDay()
-        assertTrue(midnight.isPaymentLocked(start.minusNanos(1)))
-        assertFalse(midnight.isPaymentLocked(start))
+        assertTrue(midnight.isPaymentLocked(start.minusDays(1).minusNanos(1)))
+        assertFalse(midnight.isPaymentLocked(start.minusDays(1)))
+        assertFalse(midnight.isOverdue(start.minusDays(1)))
         assertTrue(midnight.isOverdue(start))
-        val legacy = unpaid.copy(paymentTime = null)
+        val legacy = locked.copy(paymentTime = null)
+        val legacyOpensAt = due.toLocalDate().minusDays(1).atTime(LocalTime.MAX)
+        assertTrue(legacy.isPaymentLocked(legacyOpensAt.minusNanos(1)))
+        assertFalse(legacy.isPaymentLocked(legacyOpensAt))
         assertFalse(legacy.isOverdue(due))
         assertTrue(legacy.isOverdue(due.toLocalDate().plusDays(1).atStartOfDay()))
     }

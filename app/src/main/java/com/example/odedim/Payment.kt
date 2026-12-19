@@ -6,7 +6,6 @@ import java.time.LocalTime
 import java.time.YearMonth
 
 enum class RepeatType {
-    // Stable stored identifier; the actual number of days comes from RepeatRule.intervalDays.
     AFTER_30_DAYS,
     MONTHLY_DAY,
     SALARY_DAY
@@ -47,7 +46,11 @@ data class Payment(
     val dueDateTime: LocalDateTime
         get() = nextDueDate.atTime(paymentTime ?: LocalTime.MAX)
 
-    fun isPaymentLocked(now: LocalDateTime): Boolean = periodPaid && now < dueDateTime
+    fun isPaymentLocked(now: LocalDateTime): Boolean {
+        val daily = repeatRule.type == RepeatType.AFTER_30_DAYS && repeatRule.intervalDays == 1
+        val opensAt = if (daily) dueDateTime else dueDateTime.minusDays(1)
+        return periodPaid && now < opensAt
+    }
 
     fun isOverdue(now: LocalDateTime): Boolean = now >= dueDateTime
 
@@ -73,7 +76,6 @@ data class Payment(
         )
     }
 
-    /** Completes a legacy snapshot without changing dates, the tracked cycle, or undo eligibility. */
     fun completeHistoryAmount(
         index: Int, expectedRecord: PaymentRecord, amount: String, currency: PaymentCurrency
     ): Payment {
@@ -110,7 +112,6 @@ data class Payment(
     }
 }
 
-/** Calendar-only calculations: no clock, Android API, or time-zone conversion. */
 object PaymentSchedule {
     fun firstDueDate(rule: RepeatRule, today: LocalDate, salaryDay: Int): LocalDate {
         require(salaryDay in 1..31)
@@ -131,8 +132,6 @@ object PaymentSchedule {
         if (rule.type == RepeatType.AFTER_30_DAYS) return paidOn.plusDays(rule.intervalDays.toLong())
 
         val day = if (rule.type == RepeatType.SALARY_DAY) salaryDay else rule.monthlyDay
-        // Always settle the displayed period, even when paid before its due month.
-        // Late payments advance to the first future due date, skipping elapsed periods.
         val earliestMonth = YearMonth.from(currentDueDate).plusMonths(1)
         val paidMonth = YearMonth.from(paidOn)
         val nextMonth = maxOf(earliestMonth, paidMonth)
@@ -142,7 +141,6 @@ object PaymentSchedule {
 
     fun alignSalaryDate(rule: RepeatRule, dueDate: LocalDate, salaryDay: Int): LocalDate {
         require(salaryDay in 1..31)
-        // Changing the salary day retains the tracked period, including overdue periods.
         return if (rule.type == RepeatType.SALARY_DAY) {
             dateInMonth(YearMonth.from(dueDate), salaryDay)
         } else {

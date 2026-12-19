@@ -75,10 +75,18 @@ class PaymentIntervalTest {
         assertEquals(14, undo.repeatRule.intervalDays)
     }
 
-    @Test fun oneDayIntervalStillLocksUntilTheExactNextPaymentTime() {
-        val paid = payment(1).markPaid(paidOn.atTime(time), 5)
+    @Test fun oneDayIntervalWaitsForDueTimeToPreventRepeatedPaymentsForTheSameDate() {
+        val paidAt = paidOn.atTime(time)
+        val paid = payment(1).markPaid(paidAt, 5)
+        assertTrue(paid.isPaymentLocked(paidAt))
+        assertEquals(paid, paid.markPaid(paidAt, 5))
+        assertEquals(paid, paid.markPaid(paidAt.plusMinutes(1), 5))
         assertTrue(paid.isPaymentLocked(LocalDate.of(2026, 12, 11).atTime(18, 29)))
         assertFalse(paid.isPaymentLocked(LocalDate.of(2026, 12, 11).atTime(time)))
+        val next = paid.markPaid(LocalDate.of(2026, 12, 11).atTime(time), 5)
+        assertEquals(LocalDate.of(2026, 12, 12), next.nextDueDate)
+        assertEquals(2, next.history.size)
+        assertTrue(next.isPaymentLocked(LocalDate.of(2026, 12, 11).atTime(time)))
     }
 
     @Test fun allFourRemindersFollowTheNewIntervalAndPreservePaymentTime() {

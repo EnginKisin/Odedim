@@ -26,7 +26,7 @@ Turkcell, Elektrik, Netflix ve İnternet.
 - Ödeme ekleme, düzenleme ve silme; TL, USD ve EUR desteği.
 - Ayarlanabilir gün aralığıyla (varsayılan 30 gün), her ay belirlenen günde veya maaş gününde tekrar eden ödemeler. Gün aralığı sonradan düzenlenebilir.
 - İlk vadeyi seçme veya daha önce yapılmış bir ödemeyi kaydetme.
-- **Ödedim** ile sonraki vadeyi hesaplama; geçmişten yalnızca son ödemeyi geri alma.
+- **Ödedim** ile sonraki vadeyi hesaplama; geçmişten yalnızca son ödemeyi geri alma. Buton sonraki vadeye 1 gün kala yeniden açılır; 1 gün aralıklı ödemelerde vade saatinde açılır.
 - İsimle arama; para birimi, tutar ve tarih aralığına göre filtreleme ve sıralama.
 - 1, 3, 6, 12 ve 24 aylık grafikler; para birimleri ayrı hesaplanır.
 - Ödeme zamanından 1 gün, 2 saat ve 30 dakika önce, ayrıca ödeme zamanı geldiğinde bildirim.
